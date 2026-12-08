@@ -28,6 +28,19 @@ To point it somewhere else, set `DATABASE_URL`, for example:
 DATABASE_URL=postgres://user:password@localhost:5432/atask_wallet_development bin/setup --skip-server
 ```
 
+`bin/setup` also loads demo data from `db/seeds.rb` (safe to run again with
+`bin/rails db:seed`):
+
+| Record | Details |
+| ------ | ------- |
+| Users  | `admin@example.com` (admin), `alice@example.com`, `bob@example.com` |
+| Team   | Engineering: Alice is a manager, Bob a member |
+| Stocks | TCS, INFY, RELIANCE |
+
+Every user, team and stock gets its own wallet automatically, plus one
+`external` system wallet that later phases use as the other side of
+deposits and withdrawals.
+
 Start the server:
 
 ```bash
