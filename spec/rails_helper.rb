@@ -15,6 +15,14 @@ end
 
 RSpec.configure do |config|
   config.use_transactional_fixtures = true
+
+  # Every example runs in a transaction that is rolled back, so the suite only
+  # has to start from empty tables once. This also clears rows that did not
+  # come from specs (e.g. seeds loaded by `db:prepare` on a fresh database).
+  config.before(:suite) do
+    connection = ActiveRecord::Base.connection
+    connection.truncate_tables(*connection.tables)
+  end
   config.infer_spec_type_from_file_location!
   config.filter_rails_from_backtrace!
 end

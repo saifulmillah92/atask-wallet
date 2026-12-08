@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [ main ]
+    branches: [ master ]
 
 jobs:
   scan_ruby:
@@ -79,8 +79,10 @@ jobs:
         with:
           bundler-cache: true
 
+      # Loads the schema only; db:prepare would also run db/seeds.rb on a
+      # fresh database and leave demo rows behind for the specs.
       - name: Prepare database
-        run: bin/rails db:prepare
+        run: bin/rails db:test:prepare
 
       - name: Run specs
         run: bundle exec rspec
