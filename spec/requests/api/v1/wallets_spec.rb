@@ -73,6 +73,13 @@ RSpec.describe "Wallets API" do
       expect(json).to include("page" => 2, "per_page" => 2, "total" => 3)
     end
 
+    it "falls back to the defaults when page or per_page isn't a plain value" do
+      get "/api/v1/wallets/#{wallet.id}/transactions", params: { page: { x: 1 }, per_page: "abc" }, headers: auth_headers(alice)
+
+      expect(response).to have_http_status(:ok)
+      expect(json).to include("page" => 1, "per_page" => 20)
+    end
+
     it "caps per_page at 100" do
       get "/api/v1/wallets/#{wallet.id}/transactions", params: { per_page: 1000 }, headers: auth_headers(alice)
 

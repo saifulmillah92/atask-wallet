@@ -28,12 +28,18 @@ module Api
         end
 
         # ?page= starts at 1; ?per_page= defaults to 20 and is capped at 100.
+        # Anything that isn't a whole number (including ?page[x]=1, which
+        # arrives as a hash) falls back to the default.
         def page
-          [ params[:page].to_i, 1 ].max
+          [ integer_param(:page) || 1, 1 ].max
         end
 
         def per_page
-          (params[:per_page].presence || PER_PAGE).to_i.clamp(1, MAX_PER_PAGE)
+          (integer_param(:per_page) || PER_PAGE).clamp(1, MAX_PER_PAGE)
+        end
+
+        def integer_param(name)
+          Integer(params[name].to_s, 10, exception: false)
         end
 
         # Every money-moving endpoint goes through MoneyMovement, keyed by the
