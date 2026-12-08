@@ -228,7 +228,9 @@ client.price_all(%w[TCS INFY RELIANCE])  # every stock the caller holds
 ```
 
 It uses the [Live Share Price for Stocks](https://rapidapi.com/vijaysairamv/api/live-share-price-for-stocks)
-API on RapidAPI (NSE and BSE stocks, prices in INR). That API has no
+API on RapidAPI (NSE and BSE stocks, prices in INR). The API named in the
+brief, `suneetk92/latest-stock-price`, no longer exists: RapidAPI answers
+"API not found" for it. That API has no
 endpoint that returns every stock (its stock search needs at least three
 letters), so `price_all` prices the symbols you pass, and the app passes
 every stock in its `stocks` table. Failures raise typed errors:
