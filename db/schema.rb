@@ -10,9 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_100005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_200002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "ledger_entries", force: :cascade do |t|
+    t.bigint "wallet_transaction_id", null: false
+    t.bigint "wallet_id", null: false
+    t.string "direction", null: false
+    t.decimal "amount", precision: 20, scale: 2, null: false
+    t.datetime "created_at", null: false
+    t.index ["wallet_id", "direction"], name: "index_ledger_entries_on_wallet_id_and_direction", include: ["amount"]
+    t.index ["wallet_transaction_id", "direction"], name: "index_ledger_entries_one_leg_per_direction", unique: true
+    t.index ["wallet_transaction_id"], name: "index_ledger_entries_on_wallet_transaction_id"
+    t.check_constraint "amount > 0::numeric", name: "ledger_entries_amount_positive"
+    t.check_constraint "direction::text = ANY (ARRAY['debit'::character varying, 'credit'::character varying]::text[])", name: "ledger_entries_direction_check"
+  end
 
   create_table "stocks", force: :cascade do |t|
     t.string "symbol", null: false
@@ -51,6 +64,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100005) do
     t.check_constraint "role::text = ANY (ARRAY['member'::character varying, 'admin'::character varying]::text[])", name: "users_role_check"
   end
 
+  create_table "wallet_transactions", force: :cascade do |t|
+    t.string "type", null: false
+    t.bigint "source_wallet_id"
+    t.bigint "target_wallet_id"
+    t.decimal "amount", precision: 20, scale: 2, null: false
+    t.string "idempotency_key", null: false
+    t.string "description"
+    t.bigint "initiated_by_id"
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["idempotency_key"], name: "index_wallet_transactions_on_idempotency_key", unique: true
+    t.index ["initiated_by_id"], name: "index_wallet_transactions_on_initiated_by_id"
+    t.index ["source_wallet_id"], name: "index_wallet_transactions_on_source_wallet_id"
+    t.index ["target_wallet_id"], name: "index_wallet_transactions_on_target_wallet_id"
+    t.check_constraint "amount > 0::numeric", name: "wallet_transactions_amount_positive"
+    t.check_constraint "type::text = 'Credit'::text AND source_wallet_id IS NULL AND target_wallet_id IS NOT NULL OR type::text = 'Debit'::text AND source_wallet_id IS NOT NULL AND target_wallet_id IS NULL OR type::text = 'Transfer'::text AND source_wallet_id IS NOT NULL AND target_wallet_id IS NOT NULL AND source_wallet_id <> target_wallet_id", name: "wallet_transactions_wallets_match_type"
+  end
+
   create_table "wallets", force: :cascade do |t|
     t.string "owner_type"
     t.bigint "owner_id"
@@ -66,6 +97,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_100005) do
     t.check_constraint "owner_type::text <> ''::text", name: "wallets_owner_type_not_blank"
   end
 
+  add_foreign_key "ledger_entries", "wallet_transactions"
+  add_foreign_key "ledger_entries", "wallets"
   add_foreign_key "team_memberships", "teams"
   add_foreign_key "team_memberships", "users"
+  add_foreign_key "wallet_transactions", "users", column: "initiated_by_id"
+  add_foreign_key "wallet_transactions", "wallets", column: "source_wallet_id"
+  add_foreign_key "wallet_transactions", "wallets", column: "target_wallet_id"
 end
