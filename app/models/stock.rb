@@ -1,5 +1,5 @@
 # A listed stock with its own wallet. Live prices come from the
-# LatestStockPrice library in Phase 5.
+# LatestStockPrice library (see StockPriceService).
 class Stock < ApplicationRecord
   include HasWallet
 

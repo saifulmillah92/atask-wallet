@@ -1,0 +1,5 @@
+{
+  "status": "ERROR",
+  "message": "Max limit reached for number of live share prices per day. Allowed - 10    Used - 10. Please upgrade your subscription plan if you want to get more live share prices per day.",
+  "data": null
+}

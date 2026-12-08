@@ -28,6 +28,14 @@ To point it somewhere else, set `DATABASE_URL`, for example:
 DATABASE_URL=postgres://user:password@localhost:5432/atask_wallet_development bin/setup --skip-server
 ```
 
+The stock price endpoints call a RapidAPI service, so they need your own
+key in `RAPIDAPI_KEY` (see [Stock prices](#stock-prices)). Everything else,
+including the full test suite, works without it.
+
+```bash
+export RAPIDAPI_KEY=your-key  # e.g. in ~/.zshrc
+```
+
 `bin/setup` also loads demo data from `db/seeds.rb` (safe to run again with
 `bin/rails db:seed`):
 
@@ -154,8 +162,7 @@ CI runs all four on every pull request (`.github/workflows/ci.yml`).
 | 422  | `validation_failed`    | A model rule fails; `details` lists errors per field |
 | 429  | `rate_limited`         | More than 10 sign-in attempts in 3 minutes from one IP |
 | 500  | `internal_error`       | Anything unexpected (production only) |
-
-More codes are added by later phases.
+| 502  | `upstream_error`       | The stock price API failed, timed out or its quota is used up |
 
 ## Signing in
 
@@ -187,6 +194,8 @@ All under `/api/v1`. Amounts are strings with two decimals (`"100.50"`).
 | POST   | `/wallets/:id/withdrawals` | Withdraw (`amount`, optional `description`) |
 | POST   | `/transfers` | Transfer (`source_wallet_id`, `target_wallet_id`, `amount`) |
 | GET    | `/transactions/:id` | One movement with its two ledger entries |
+| GET    | `/stocks/:symbol/price` | A stock's latest price |
+| GET    | `/stocks/prices` | With `?symbols=TCS,INFY`: those stocks' prices; without: every stock in the system |
 
 Deposits, withdrawals and transfers need an `Idempotency-Key` header. Sending
 the same request again with the same key returns the original movement
@@ -204,3 +213,43 @@ curl -X POST localhost:3000/api/v1/transfers \
   -H 'Content-Type: application/json' \
   -d '{"source_wallet_id":3,"target_wallet_id":4,"amount":"25.00"}'
 ```
+
+## Stock prices
+
+`lib/latest_stock_price` is a small client library, laid out like a gem
+(`latest_stock_price.gemspec`, `version.rb`) and built only on Ruby's
+standard library (`net/http`, `json`), so it could be published as is.
+
+```ruby
+client = LatestStockPrice.client
+client.price("TCS")                      # => #<data Quote symbol="TCS", price=2673.0, as_of=...>
+client.prices(%w[TCS INFY])              # one Quote per symbol
+client.price_all(%w[TCS INFY RELIANCE])  # every stock the caller holds
+```
+
+It uses the [Live Share Price for Stocks](https://rapidapi.com/vijaysairamv/api/live-share-price-for-stocks)
+API on RapidAPI (NSE and BSE stocks, prices in INR). That API has no
+endpoint that returns every stock (its stock search needs at least three
+letters), so `price_all` prices the symbols you pass, and the app passes
+every stock in its `stocks` table. Failures raise typed errors:
+`AuthError`, `RateLimitError`, `NotFoundError`, `TimeoutError`, all
+subclasses of `LatestStockPrice::Error`.
+
+To call the real API, subscribe to it on RapidAPI (the free plan is enough),
+copy your key from its page, and start the server with it:
+
+```bash
+RAPIDAPI_KEY=your-key bin/rails server
+```
+
+Without a key, the stock endpoints return `502 upstream_error`.
+
+```bash
+curl localhost:3000/api/v1/stocks/TCS/price -H "Authorization: Bearer $TOKEN"
+# => {"symbol":"TCS","price":"2673.00","as_of":"2026-12-08T09:59:00.000Z"}
+```
+
+The free plan allows only 10 live prices per day, so the app caches each
+result for 60 seconds. The specs never call the API: they use WebMock with
+recorded responses in `spec/fixtures/files/latest_stock_price`.
+
