@@ -2,8 +2,7 @@
 #
 # Each subclass fixes the HTTP status and a stable, machine-readable `code`
 # that clients can branch on; `message` is for humans and may change.
-# Later phases add their own (unauthenticated, forbidden, insufficient_funds,
-# idempotency_conflict, ...) the same way.
+# Later phases add their own (unauthenticated, rate_limited, ...) the same way.
 class ApiError < StandardError
   class_attribute :status, instance_writer: false, default: :internal_server_error
   class_attribute :code, instance_writer: false, default: "internal_error"
@@ -30,6 +29,26 @@ class ApiError < StandardError
     self.status = :not_found
     self.code = "not_found"
     self.default_message = "Not found"
+  end
+
+  # WalletPolicy refuses the movement.
+  class Forbidden < ApiError
+    self.status = :forbidden
+    self.code = "forbidden"
+    self.default_message = "You are not allowed to do that"
+  end
+
+  # The same Idempotency-Key was already used for a different movement.
+  class IdempotencyConflict < ApiError
+    self.status = :conflict
+    self.code = "idempotency_conflict"
+    self.default_message = "This idempotency key was already used with different parameters"
+  end
+
+  class InsufficientFunds < ApiError
+    self.status = :unprocessable_content
+    self.code = "insufficient_funds"
+    self.default_message = "The source wallet balance is too low"
   end
 
   class ValidationFailed < ApiError

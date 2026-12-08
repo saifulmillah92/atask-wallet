@@ -29,6 +29,17 @@ ActiveRecord::Base.transaction do
     Stock.find_or_create_by!(symbol: symbol) { |stock| stock.name = name }
   end
 
+  # Demo money, moved the way the app moves it. The fixed idempotency keys
+  # make a second seed run replay these instead of posting them again.
+  [
+    { type: :credit, target: alice.wallet, amount: 1_000_000, key: "seed-deposit-alice" },
+    { type: :credit, target: bob.wallet, amount: 500_000, key: "seed-deposit-bob" },
+    { type: :transfer, source: alice.wallet, target: engineering.wallet, amount: 250_000, key: "seed-alice-to-engineering" },
+    { type: :debit, source: bob.wallet, amount: 50_000, key: "seed-withdraw-bob" }
+  ].each do |movement|
+    MoneyMovement.call(actor: admin, idempotency_key: movement.delete(:key), description: "Demo data", **movement)
+  end
+
   puts "Seeded #{User.count} users (admin: #{admin.email}), #{Team.count} team, " \
-       "#{Stock.count} stocks and #{Wallet.count} wallets."
+       "#{Stock.count} stocks, #{Wallet.count} wallets and #{WalletTransaction.count} movements."
 end

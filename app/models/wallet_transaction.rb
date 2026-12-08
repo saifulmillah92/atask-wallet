@@ -68,12 +68,14 @@ class WalletTransaction < ApplicationRecord
       errors.add(:target_wallet, "must use the same currency as the source wallet")
     end
 
-    # Phase 3 runs this under a row lock on the source wallet, so two
+    # MoneyMovement runs this under a row lock on the source wallet, so two
     # concurrent movements can't both pass it against the same balance.
+    # The :insufficient_funds type lets MoneyMovement tell it apart from
+    # other amount errors.
     def source_wallet_has_enough_balance
       return unless source_wallet && amount.is_a?(Numeric) && amount.positive?
       return if source_wallet.balance >= amount
 
-      errors.add(:amount, "exceeds the source wallet balance")
+      errors.add(:amount, :insufficient_funds, message: "exceeds the source wallet balance")
     end
 end

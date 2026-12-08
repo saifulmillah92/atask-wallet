@@ -36,6 +36,7 @@ DATABASE_URL=postgres://user:password@localhost:5432/atask_wallet_development bi
 | Users  | `admin@example.com` (admin), `alice@example.com`, `bob@example.com` |
 | Team   | Engineering: Alice is a manager, Bob a member |
 | Stocks | TCS, INFY, RELIANCE |
+| Money  | Deposits to Alice (1,000,000) and Bob (500,000), Alice → Engineering 250,000, Bob withdraws 50,000 |
 
 Every user, team and stock gets its own wallet automatically, plus one
 `external` system wallet that stands for money outside the system.
@@ -80,6 +81,45 @@ The history can't be changed:
 any number of times: `bin/rails db:seed` installs them in development and
 production, and the spec suite installs them before it runs. After loading
 the schema into a new database, run `bin/rails db:seed` to get them back.
+
+## Moving money
+
+Nothing creates a `Credit`, `Debit` or `Transfer` directly. Every movement
+goes through one service:
+
+```ruby
+MoneyMovement.call(type: :transfer, source: alice.wallet, target: bob.wallet,
+                   amount: "30.00", idempotency_key: "req-123", actor: alice)
+```
+
+It runs these steps in order:
+
+1. **Permission** (`WalletPolicy`): may the actor take money out of the
+   source wallet, or deposit into the target?
+2. **Idempotency:** if the key was used before with the same parameters, it
+   returns that original movement instead of moving money again. The same key
+   with different parameters raises `ApiError::IdempotencyConflict`.
+3. **One database transaction:**
+   - lock the source wallet (`SELECT … FOR NO KEY UPDATE`);
+   - validate, including the balance check, now that no one else can take
+     money out of that wallet;
+   - save the movement and its two ledger legs;
+   - check that the legs balance.
+
+| Wallet owner   | Deposit into it    | Withdraw or transfer out of it |
+| -------------- | ------------------ | ------------------------------ |
+| The user       | yes                | yes                            |
+| A team         | any team member    | team managers only             |
+| A stock        | admins only        | admins only                    |
+| Any other user | no (transfers only) | no                            |
+
+Admins may act on every wallet. Anyone may receive a transfer.
+
+Only the source wallet is locked, because only its balance is checked.
+Deposits lock nothing, so they never queue behind each other. The lock is
+`FOR NO KEY UPDATE` rather than `FOR UPDATE`: inserting a ledger entry checks
+its foreign key with a `KEY SHARE` lock on the wallet, which `FOR UPDATE`
+would block, and A → B and B → A transfers would then deadlock.
 
 ## Running the checks
 

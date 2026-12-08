@@ -17,6 +17,17 @@ RSpec.describe "db/seeds.rb" do
     expect(Wallet.external).to be_persisted
   end
 
+  it "posts the demo money through MoneyMovement, with a healthy ledger" do
+    seed
+    wallet = ->(email) { User.find_by(email: email).wallet }
+
+    expect(wallet["alice@example.com"].balance).to eq(750_000)
+    expect(wallet["bob@example.com"].balance).to eq(450_000)
+    expect(Team.find_by(name: "Engineering").wallet.balance).to eq(250_000)
+    expect(Wallet.external.balance).to eq(1_450_000)
+    expect_balanced_ledger
+  end
+
   # A database built from db/schema.rb has no triggers, so the seeds must put
   # them back. DDL is transactional in PostgreSQL: the drop is rolled back
   # after this example like any other change.
@@ -34,6 +45,6 @@ RSpec.describe "db/seeds.rb" do
   it "can run again without creating duplicates" do
     seed
 
-    expect { seed }.not_to change { [ User.count, Team.count, TeamMembership.count, Stock.count, Wallet.count ] }
+    expect { seed }.not_to change { [ User.count, Team.count, TeamMembership.count, Stock.count, Wallet.count, WalletTransaction.count ] }
   end
 end
