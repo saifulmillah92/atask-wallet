@@ -18,6 +18,9 @@ gem "tzinfo-data", platforms: %i[ windows jruby ]
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
+# Our own gem-style stock price client, in lib/ (see lib/latest_stock_price.gemspec).
+gem "latest_stock_price", path: "lib"
+
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
 # gem "rack-cors"
 

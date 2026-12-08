@@ -68,4 +68,11 @@ class ApiError < StandardError
     self.code = "validation_failed"
     self.default_message = "Validation failed"
   end
+
+  # The stock price API (LatestStockPrice) failed or timed out.
+  class UpstreamError < ApiError
+    self.status = :bad_gateway
+    self.code = "upstream_error"
+    self.default_message = "The stock price service is unavailable, try again later"
+  end
 end

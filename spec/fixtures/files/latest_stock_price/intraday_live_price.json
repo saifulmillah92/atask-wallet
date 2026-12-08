@@ -1,0 +1,18 @@
+{
+  "status": "SUCCESS",
+  "message": "Intraday live prices for TATA CONSULTANCY SERVICES LIMITED (TCS.NS)",
+  "data": [
+    {
+      "datetime": "2026-12-08 09:57:00+00:00",
+      "price": 2670.2
+    },
+    {
+      "datetime": "2026-12-08 09:58:00+00:00",
+      "price": 2670.8
+    },
+    {
+      "datetime": "2026-12-08 09:59:00+00:00",
+      "price": 2673.0
+    }
+  ]
+}

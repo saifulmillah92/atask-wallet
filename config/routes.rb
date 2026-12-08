@@ -14,6 +14,11 @@ Rails.application.routes.draw do
       end
       resources :transfers, only: :create
       resources :transactions, only: :show
+
+      resources :stocks, only: [], param: :symbol do
+        get :price, on: :member
+        get :prices, on: :collection
+      end
     end
   end
 
