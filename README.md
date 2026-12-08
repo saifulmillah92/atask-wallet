@@ -143,14 +143,17 @@ CI runs all four on every pull request (`.github/workflows/ci.yml`).
 
 `code` is stable and meant for clients to branch on; `message` is for humans.
 
-| HTTP | `code`              | When |
-| ---- | ------------------- | ---- |
-| 400  | `bad_request`       | A required parameter is missing |
-| 401  | `unauthenticated`   | Missing, expired or revoked token; wrong email or password |
-| 404  | `not_found`         | Unknown record or route |
-| 422  | `validation_failed` | A model rule fails; `details` lists errors per field |
-| 429  | `rate_limited`      | More than 10 sign-in attempts in 3 minutes from one IP |
-| 500  | `internal_error`    | Anything unexpected (production only) |
+| HTTP | `code`                 | When |
+| ---- | ---------------------- | ---- |
+| 400  | `bad_request`          | A required parameter or the `Idempotency-Key` header is missing |
+| 401  | `unauthenticated`      | Missing, expired or revoked token; wrong email or password |
+| 403  | `forbidden`            | You may not see or move money in that wallet |
+| 404  | `not_found`            | Unknown record or route |
+| 409  | `idempotency_conflict` | The `Idempotency-Key` was already used for a different request |
+| 422  | `insufficient_funds`   | The source wallet balance is too low |
+| 422  | `validation_failed`    | A model rule fails; `details` lists errors per field |
+| 429  | `rate_limited`         | More than 10 sign-in attempts in 3 minutes from one IP |
+| 500  | `internal_error`       | Anything unexpected (production only) |
 
 More codes are added by later phases.
 
@@ -178,10 +181,26 @@ All under `/api/v1`. Amounts are strings with two decimals (`"100.50"`).
 | POST   | `/auth` | Sign in (`email`, `password`) |
 | GET    | `/auth` | Check the token: the user, their wallet, teams and `expires_at`, or 401 |
 | DELETE | `/auth` | Sign out (revokes this token) |
+| GET    | `/wallets/:id` | Owner, currency and live balance |
+| GET    | `/wallets/:id/transactions` | History, newest first, with each entry's running balance (`page`, `per_page` up to 100) |
+| POST   | `/wallets/:id/deposits` | Deposit (`amount`, optional `description`) |
+| POST   | `/wallets/:id/withdrawals` | Withdraw (`amount`, optional `description`) |
+| POST   | `/transfers` | Transfer (`source_wallet_id`, `target_wallet_id`, `amount`) |
+| GET    | `/transactions/:id` | One movement with its two ledger entries |
 
-The wallet endpoints come in Phase 4b.
+Deposits, withdrawals and transfers need an `Idempotency-Key` header. Sending
+the same request again with the same key returns the original movement
+instead of moving money twice.
+
+You can see a wallet, its history and its movements if you may deposit into
+it: your own wallet, your teams' wallets, and every wallet for admins.
 
 ```bash
 TOKEN=…  # from POST /auth
 curl localhost:3000/api/v1/auth -H "Authorization: Bearer $TOKEN"
+
+curl -X POST localhost:3000/api/v1/transfers \
+  -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" \
+  -H 'Content-Type: application/json' \
+  -d '{"source_wallet_id":3,"target_wallet_id":4,"amount":"25.00"}'
 ```

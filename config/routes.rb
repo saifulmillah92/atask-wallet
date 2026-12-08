@@ -6,6 +6,14 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       resource :auth, only: %i[create show destroy], controller: "auth"
+
+      resources :wallets, only: :show do
+        get :transactions, on: :member
+        resources :deposits, only: :create
+        resources :withdrawals, only: :create
+      end
+      resources :transfers, only: :create
+      resources :transactions, only: :show
     end
   end
 
