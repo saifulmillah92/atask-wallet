@@ -216,9 +216,11 @@ curl -X POST localhost:3000/api/v1/transfers \
 
 ## Stock prices
 
-`lib/latest_stock_price` is a small client library, laid out like a gem
-(`latest_stock_price.gemspec`, `version.rb`) and built only on Ruby's
-standard library (`net/http`, `json`), so it could be published as is.
+`lib/latest_stock_price` is a small client library, built as a real gem
+(`lib/latest_stock_price.gemspec`) on Ruby's standard library only
+(`net/http`, `json`). The app loads it through Bundler like any other gem
+(`gem "latest_stock_price", path: "lib"`), and `gem build` in `lib/`
+packages it for publishing as is.
 
 ```ruby
 client = LatestStockPrice.client

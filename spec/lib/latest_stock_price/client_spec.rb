@@ -60,6 +60,12 @@ RSpec.describe LatestStockPrice::Client do
       expect { client.price("TCS") }.to raise_error(LatestStockPrice::Error, /stock_code is missing/)
     end
 
+    it "raises Error for a response with an unknown status" do
+      stub_price("TCS", body: { message: "Something new" }.to_json)
+
+      expect { client.price("TCS") }.to raise_error(LatestStockPrice::Error, "Something new")
+    end
+
     it "maps HTTP 401 and 403 to AuthError" do
       [ 401, 403 ].each do |status|
         stub_price("TCS", status: status, body: { message: "You are not subscribed to this API." }.to_json)
