@@ -33,7 +33,7 @@ DATABASE_URL=postgres://user:password@localhost:5432/atask_wallet_development bi
 
 | Record | Details |
 | ------ | ------- |
-| Users  | `admin@example.com` (admin), `alice@example.com`, `bob@example.com` |
+| Users  | `admin@example.com` (admin), `alice@example.com`, `bob@example.com`, all with the password `password` |
 | Team   | Engineering: Alice is a manager, Bob a member |
 | Stocks | TCS, INFY, RELIANCE |
 | Money  | Deposits to Alice (1,000,000) and Bob (500,000), Alice → Engineering 250,000, Bob withdraws 50,000 |
@@ -146,8 +146,42 @@ CI runs all four on every pull request (`.github/workflows/ci.yml`).
 | HTTP | `code`              | When |
 | ---- | ------------------- | ---- |
 | 400  | `bad_request`       | A required parameter is missing |
+| 401  | `unauthenticated`   | Missing, expired or revoked token; wrong email or password |
 | 404  | `not_found`         | Unknown record or route |
 | 422  | `validation_failed` | A model rule fails; `details` lists errors per field |
+| 429  | `rate_limited`      | More than 10 sign-in attempts in 3 minutes from one IP |
 | 500  | `internal_error`    | Anything unexpected (production only) |
 
 More codes are added by later phases.
+
+## Signing in
+
+There is no sign-up; sign in as a seeded user. Passwords are hashed with
+PBKDF2-HMAC-SHA256 from Ruby's OpenSSL (no bcrypt or auth gem). A sign-in
+returns a random bearer token once; the database keeps only its SHA-256
+digest. Tokens last 12 hours.
+
+```bash
+curl -X POST localhost:3000/api/v1/auth -H 'Content-Type: application/json' \
+  -d '{"email":"alice@example.com","password":"password"}'
+# => {"token":"…","expires_at":"…","user":{…},"wallet":{…},"teams":[…]}
+```
+
+Send the token on every other request as `Authorization: Bearer <token>`.
+
+## Endpoints
+
+All under `/api/v1`. Amounts are strings with two decimals (`"100.50"`).
+
+| Method | Path | Does |
+| ------ | ---- | ---- |
+| POST   | `/auth` | Sign in (`email`, `password`) |
+| GET    | `/auth` | Check the token: the user, their wallet, teams and `expires_at`, or 401 |
+| DELETE | `/auth` | Sign out (revokes this token) |
+
+The wallet endpoints come in Phase 4b.
+
+```bash
+TOKEN=…  # from POST /auth
+curl localhost:3000/api/v1/auth -H "Authorization: Bearer $TOKEN"
+```

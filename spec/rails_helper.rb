@@ -23,6 +23,8 @@ RSpec.configure do |config|
     connection = ActiveRecord::Base.connection
     connection.truncate_tables(*connection.tables)
   end
+  config.include ActiveSupport::Testing::TimeHelpers
+  config.before { Rails.cache.clear } # e.g. the sign-in rate limit counter
   config.infer_spec_type_from_file_location!
   config.filter_rails_from_backtrace!
 end
