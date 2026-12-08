@@ -17,6 +17,20 @@ RSpec.describe "db/seeds.rb" do
     expect(Wallet.external).to be_persisted
   end
 
+  # A database built from db/schema.rb has no triggers, so the seeds must put
+  # them back. DDL is transactional in PostgreSQL: the drop is rolled back
+  # after this example like any other change.
+  it "installs the ledger immutability triggers" do
+    connection = ActiveRecord::Base.connection
+    connection.execute("DROP TRIGGER wallet_transactions_immutable ON wallet_transactions")
+    connection.execute("DROP TRIGGER ledger_entries_immutable ON ledger_entries")
+
+    seed
+
+    triggers = connection.select_values("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal")
+    expect(triggers).to include("wallet_transactions_immutable", "ledger_entries_immutable")
+  end
+
   it "can run again without creating duplicates" do
     seed
 

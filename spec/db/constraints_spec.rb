@@ -6,7 +6,8 @@ require "rails_helper"
 # `normalizes`.
 RSpec.describe "Database constraints" do
   def insert(model, **attributes)
-    attributes = attributes.merge(created_at: Time.current, updated_at: Time.current)
+    timestamps = %w[created_at updated_at].intersection(model.column_names).index_with { Time.current }
+    attributes = timestamps.symbolize_keys.merge(attributes)
     sql = model.sanitize_sql_array([
       "INSERT INTO #{model.table_name} (#{attributes.keys.join(", ")}) VALUES (?)", attributes.values
     ])
@@ -94,6 +95,109 @@ RSpec.describe "Database constraints" do
     it "rejects a membership for a user that does not exist" do
       expect { insert(TeamMembership, user_id: 0, team_id: membership.team_id) }
         .to raise_error(ActiveRecord::InvalidForeignKey)
+    end
+  end
+
+  describe "wallet transactions" do
+    let(:alice) { create(:user).wallet }
+    let(:bob) { create(:user).wallet }
+
+    def movement(type, source: nil, target: nil, amount: 10)
+      insert(WalletTransaction, type: type, source_wallet_id: source&.id, target_wallet_id: target&.id,
+        amount: amount, idempotency_key: SecureRandom.uuid)
+    end
+
+    it "accepts the three valid shapes" do
+      expect { movement("Credit", target: alice) }.not_to raise_error
+      expect { movement("Debit", source: alice) }.not_to raise_error
+      expect { movement("Transfer", source: alice, target: bob) }.not_to raise_error
+    end
+
+    {
+      "a Credit with a source wallet" => [ "Credit", { source: :alice, target: :bob } ],
+      "a Credit without a target wallet" => [ "Credit", {} ],
+      "a Debit with a target wallet" => [ "Debit", { source: :alice, target: :bob } ],
+      "a Debit without a source wallet" => [ "Debit", {} ],
+      "a Transfer without a target wallet" => [ "Transfer", { source: :alice } ],
+      "a Transfer to the same wallet" => [ "Transfer", { source: :alice, target: :alice } ],
+      "an unknown type" => [ "Refund", { source: :alice, target: :bob } ]
+    }.each do |description, (type, wallets)|
+      it "rejects #{description}" do
+        expect { movement(type, **wallets.transform_values { |name| public_send(name) }) }
+          .to raise_error(ActiveRecord::CheckViolation, /wallet_transactions_wallets_match_type/)
+      end
+    end
+
+    it "rejects a zero or negative amount" do
+      expect { movement("Credit", target: alice, amount: 0) }
+        .to raise_error(ActiveRecord::CheckViolation, /wallet_transactions_amount_positive/)
+    end
+
+    it "rejects a reused idempotency key" do
+      insert(WalletTransaction, type: "Credit", target_wallet_id: alice.id, amount: 1, idempotency_key: "k")
+
+      expect { insert(WalletTransaction, type: "Credit", target_wallet_id: alice.id, amount: 1, idempotency_key: "k") }
+        .to raise_error(ActiveRecord::RecordNotUnique)
+    end
+
+    it "rejects a wallet that does not exist" do
+      expect { insert(WalletTransaction, type: "Credit", target_wallet_id: 0, amount: 1, idempotency_key: "k") }
+        .to raise_error(ActiveRecord::InvalidForeignKey)
+    end
+  end
+
+  describe "ledger entries" do
+    let(:transaction_id) { deposit!(create(:user).wallet, 10).id }
+
+    it "rejects an unknown direction" do
+      expect { insert(LedgerEntry, wallet_transaction_id: transaction_id, wallet_id: Wallet.external.id, direction: "sideways", amount: 1) }
+        .to raise_error(ActiveRecord::CheckViolation, /ledger_entries_direction_check/)
+    end
+
+    it "rejects a zero amount" do
+      expect { insert(LedgerEntry, wallet_transaction_id: transaction_id, wallet_id: Wallet.external.id, direction: "debit", amount: 0) }
+        .to raise_error(ActiveRecord::CheckViolation, /ledger_entries_amount_positive/)
+    end
+
+    it "rejects a second leg in the same direction for one transaction" do
+      expect { insert(LedgerEntry, wallet_transaction_id: transaction_id, wallet_id: Wallet.external.id, direction: "debit", amount: 10) }
+        .to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
+  # The database itself refuses to change money history, even when Rails is
+  # bypassed entirely.
+  describe "ledger immutability" do
+    let!(:movement) { deposit!(create(:user).wallet, 10) }
+
+    [ WalletTransaction, LedgerEntry ].each do |model|
+      context model.table_name do
+        it "rejects an UPDATE" do
+          expect { model.connection.execute("UPDATE #{model.table_name} SET amount = 999") }
+            .to raise_error(ActiveRecord::StatementInvalid, /#{model.table_name} rows are immutable: UPDATE is not allowed/)
+        end
+
+        it "rejects a DELETE" do
+          expect { model.connection.execute("DELETE FROM #{model.table_name}") }
+            .to raise_error(ActiveRecord::StatementInvalid, /#{model.table_name} rows are immutable: DELETE is not allowed/)
+        end
+
+        it "rejects update_all, which skips readonly? and callbacks" do
+          expect { model.update_all(amount: 999) }.to raise_error(ActiveRecord::StatementInvalid, /immutable/)
+        end
+      end
+    end
+
+    it "leaves the history unchanged after every attempt" do
+      attempts = [ "UPDATE ledger_entries SET amount = 1", "DELETE FROM wallet_transactions" ]
+      attempts.each do |sql|
+        WalletTransaction.transaction(requires_new: true) { WalletTransaction.connection.execute(sql) }
+      rescue ActiveRecord::StatementInvalid
+        nil
+      end
+
+      expect(movement.reload.amount).to eq(10)
+      expect(movement.ledger_entries.pluck(:amount)).to all(eq(10))
     end
   end
 

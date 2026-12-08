@@ -1,8 +1,8 @@
 # Holds money for one owner (any model that includes HasWallet), or, for
 # system wallets, for the platform itself.
 #
-# A wallet stores no balance. From Phase 2 the balance is always calculated
-# by summing its transaction records.
+# A wallet stores no balance: it is always calculated by summing its ledger
+# entries (see #balance).
 #
 # System wallets have no owner and are identified by `code` instead. The only
 # one is `external`: the other side of every deposit (money entering the
@@ -11,6 +11,11 @@ class Wallet < ApplicationRecord
   EXTERNAL_CODE = "external".freeze
 
   belongs_to :owner, polymorphic: true, optional: true, inverse_of: :wallet
+  has_many :ledger_entries, inverse_of: :wallet, dependent: :restrict_with_exception
+  has_many :outgoing_transactions, class_name: "WalletTransaction", foreign_key: :source_wallet_id,
+    inverse_of: :source_wallet, dependent: :restrict_with_exception
+  has_many :incoming_transactions, class_name: "WalletTransaction", foreign_key: :target_wallet_id,
+    inverse_of: :target_wallet, dependent: :restrict_with_exception
 
   validates :currency, presence: true, format: { with: /\A[A-Z]{3}\z/ }
   validates :code, presence: true, uniqueness: true, if: :system?
@@ -30,6 +35,14 @@ class Wallet < ApplicationRecord
   # where the unique index makes one insert fail and that one finds the row.
   def self.external
     find_by(code: EXTERNAL_CODE) || create_or_find_by!(code: EXTERNAL_CODE)
+  end
+
+  # Always calculated from the ledger, never stored. Credits add money to an
+  # owned wallet and debits remove it. The external wallet reads the other
+  # way round, so its balance is the total money held in the system.
+  def balance
+    signed = ledger_entries.sum(Arel.sql("CASE WHEN direction = 'credit' THEN amount ELSE -amount END")).to_d
+    system? ? -signed : signed
   end
 
   # No owner at all. Blank counts as missing, so an empty owner_type is never

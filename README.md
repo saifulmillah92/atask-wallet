@@ -38,8 +38,7 @@ DATABASE_URL=postgres://user:password@localhost:5432/atask_wallet_development bi
 | Stocks | TCS, INFY, RELIANCE |
 
 Every user, team and stock gets its own wallet automatically, plus one
-`external` system wallet that later phases use as the other side of
-deposits and withdrawals.
+`external` system wallet that stands for money outside the system.
 
 Start the server:
 
@@ -48,6 +47,39 @@ bin/rails server
 ```
 
 `GET /up` returns 200 when the app is running.
+
+## How money is recorded
+
+Money only moves through three kinds of `WalletTransaction` (single-table
+inheritance on the `type` column):
+
+| Type       | `source_wallet` | `target_wallet` | Meaning |
+| ---------- | --------------- | --------------- | ------- |
+| `Credit`   | nil             | required        | Money comes into the system (deposit) |
+| `Debit`    | required        | nil             | Money leaves the system (withdrawal) |
+| `Transfer` | required        | required, different | Money moves between two wallets |
+
+Each transaction is posted as two `LedgerEntry` legs (one debit, one credit,
+same amount) inside the same database transaction. Credits and debits use the
+`external` wallet as their other leg, so the ledger always balances: total
+debits equal total credits.
+
+A wallet's balance is never stored. It is the sum of its legs
+(credits minus debits), so it can always be recalculated from history.
+
+The history can't be changed:
+
+- Records are read-only in Rails once saved.
+- PostgreSQL triggers reject every `UPDATE` and `DELETE` on
+  `wallet_transactions` and `ledger_entries`, even from raw SQL.
+- `CHECK` constraints repeat the wallet rules above, positive amounts and
+  valid directions, so bad rows can't be inserted by bypassing the models.
+
+`db/schema.rb` can't record database triggers, so they live in
+`db/seeders/ledger_immutability.rb` instead of a migration. It is safe to run
+any number of times: `bin/rails db:seed` installs them in development and
+production, and the spec suite installs them before it runs. After loading
+the schema into a new database, run `bin/rails db:seed` to get them back.
 
 ## Running the checks
 

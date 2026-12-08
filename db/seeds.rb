@@ -2,6 +2,10 @@
 # There is no sign-up, so these are the users you sign in as (passwords are
 # added in Phase 4). Every User, Team and Stock gets its wallet automatically.
 
+# Database triggers that keep the ledger append-only (see the file for why
+# they aren't in a migration).
+load Rails.root.join("db/seeders/ledger_immutability.rb")
+
 ActiveRecord::Base.transaction do
   Wallet.external
 
