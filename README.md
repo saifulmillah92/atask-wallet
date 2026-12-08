@@ -111,8 +111,7 @@ It runs these steps in order:
    - lock the source wallet (`SELECT … FOR NO KEY UPDATE`);
    - validate, including the balance check, now that no one else can take
      money out of that wallet;
-   - save the movement and its two ledger legs;
-   - check that the legs balance.
+   - save the movement and its two ledger legs.
 
 | Wallet owner   | Deposit into it    | Withdraw or transfer out of it |
 | -------------- | ------------------ | ------------------------------ |
@@ -128,6 +127,39 @@ Deposits lock nothing, so they never queue behind each other. The lock is
 `FOR NO KEY UPDATE` rather than `FOR UPDATE`: inserting a ledger entry checks
 its foreign key with a `KEY SHARE` lock on the wallet, which `FOR UPDATE`
 would block, and A → B and B → A transfers would then deadlock.
+
+## Design decisions
+
+- **Double-entry ledger.** Each movement writes two `ledger_entries`, one
+  debit and one credit. Single-entry rows would hold the same information;
+  double-entry also makes it checkable (total debits equal total credits,
+  and `external` equals the sum of all owned wallets), gives every wallet
+  the same balance rule, and gives each wallet an ordered statement.
+- **Balances are summed, never stored**, as the brief asks. An index on
+  `[wallet_id, direction]` that includes `amount` keeps the sum cheap.
+- **An `external` system wallet** stands in for the brief's nil source or
+  target, so deposits and withdrawals balance like transfers.
+- **History is append-only.** Read-only models, database triggers and
+  `CHECK` constraints together stop edits, even from raw SQL. A mistake is
+  fixed with a new, opposite movement, as a bank would.
+- **ACID under concurrency.** One service, `MoneyMovement`, moves all money
+  inside one database transaction, locking only the source wallet with
+  `FOR NO KEY UPDATE` (see [Moving money](#moving-money)). Specs run real
+  parallel requests: concurrent withdrawals never overdraw, and opposite
+  transfers never deadlock.
+- **Idempotency keys** are required on every money request, so a retried
+  request never moves money twice.
+- **Money is `decimal(20,2)` in one currency (IDR)**, and the API returns
+  amounts as strings, so nothing is rounded through a float.
+- **Sign-in without gems:** PBKDF2 passwords from OpenSSL and a `sessions`
+  table of hashed bearer tokens. Unlike a JWT, a session can be revoked
+  the moment the user signs out.
+- **Thin layers:** controllers read the request and render; services hold
+  the logic and permission checks; output classes only shape JSON and run
+  no queries. List queries are `strict_loading`, so an N+1 raises.
+- **Kept out on purpose:** sign-up (users are seeded), balance snapshots,
+  and a checksum chain over the ledger. The triggers already prevent edits,
+  so a chain would only detect what can't happen.
 
 ## Running the checks
 
@@ -232,10 +264,12 @@ client.price_all(%w[TCS INFY RELIANCE])  # every stock the caller holds
 It uses the [Live Share Price for Stocks](https://rapidapi.com/vijaysairamv/api/live-share-price-for-stocks)
 API on RapidAPI (NSE and BSE stocks, prices in INR). The API named in the
 brief, `suneetk92/latest-stock-price`, no longer exists: RapidAPI answers
-"API not found" for it. That API has no
-endpoint that returns every stock (its stock search needs at least three
-letters), so `price_all` prices the symbols you pass, and the app passes
-every stock in its `stocks` table. Failures raise typed errors:
+"API not found" for it.
+
+Live Share Price for Stocks has no endpoint that returns every stock (its
+stock search needs at least three letters and returns no prices), so
+`price_all` prices the symbols you pass, and the app passes every stock in
+its `stocks` table. Failures raise typed errors:
 `AuthError`, `RateLimitError`, `NotFoundError`, `TimeoutError`, all
 subclasses of `LatestStockPrice::Error`.
 
