@@ -75,6 +75,8 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
+    addressable (2.10.0)
+      public_suffix (>= 2.0.2, < 8.0)
     ast (2.4.3)
     base64 (0.3.0)
     bigdecimal (4.1.3)
@@ -88,16 +90,26 @@ GEM
       thor (~> 1.0)
     concurrent-ruby (1.3.8)
     connection_pool (3.0.3)
+    crack (1.0.1)
+      bigdecimal
+      rexml
     crass (1.0.9)
     date (3.6.0)
     debug (1.11.1)
       irb (~> 1.10)
       reline (>= 0.3.8)
+    diff-lcs (1.6.2)
     drb (2.3.0)
     erb (6.0.7)
     erubi (1.13.1)
+    factory_bot (6.7.0)
+      activesupport (>= 7.0.0)
+    factory_bot_rails (6.5.1)
+      factory_bot (~> 6.5)
+      railties (>= 6.1.0)
     globalid (1.5.0)
       activesupport (>= 6.1)
+    hashdiff (1.3.0)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
     io-console (0.9.5)
@@ -173,6 +185,7 @@ GEM
     prism (2.1.0-x86_64-darwin)
     prism (2.1.0-x86_64-linux-gnu)
     prism (2.1.0-x86_64-linux-musl)
+    public_suffix (7.1.0)
     puma (8.1.4)
       nio4r (~> 2.0)
     racc (1.8.1)
@@ -228,6 +241,24 @@ GEM
     regexp_parser (2.13.4)
     reline (0.7.0)
       io-console (~> 0.5)
+    rexml (3.4.6)
+    rspec-core (3.13.7)
+      rspec-support (~> 3.13.0)
+    rspec-expectations (3.13.6)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-mocks (3.13.9)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-rails (8.1.0)
+      actionpack (>= 7.2)
+      activesupport (>= 7.2)
+      railties (>= 7.2)
+      rspec-core (>= 3.13.0, < 5.0.0)
+      rspec-expectations (>= 3.13.0, < 5.0.0)
+      rspec-mocks (>= 3.13.0, < 5.0.0)
+      rspec-support (>= 3.13.0, < 5.0.0)
+    rspec-support (3.13.8)
     rubocop (1.93.0)
       json (>= 2.3)
       language_server-protocol (~> 3.17.0.2)
@@ -260,6 +291,9 @@ GEM
       rubocop-rails (>= 2.30)
     ruby-progressbar (1.13.0)
     securerandom (0.4.1)
+    shoulda-matchers (6.5.0)
+      activesupport (>= 5.2.0)
+    simplecov (1.3.2)
     thor (1.5.0)
     timeout (0.6.1)
     tsort (0.2.0)
@@ -270,6 +304,11 @@ GEM
     unicode-emoji (4.3.0)
     uri (1.1.2)
     useragent (0.16.11)
+    webmock (4.4.0)
+      addressable (>= 2.8.0)
+      crack (>= 0.4.6)
+      diff-lcs (~> 1.3)
+      hashdiff (>= 0.4.0, < 2.0.0)
     websocket-driver (0.9.2)
       base64
       websocket-extensions (>= 0.2.0)
@@ -293,11 +332,16 @@ DEPENDENCIES
   brakeman
   bundler-audit
   debug
+  factory_bot_rails
   pg (~> 1.1)
   puma (>= 5.0)
   rails (~> 8.1.4, >= 8.1.4.1)
+  rspec-rails (~> 8.0)
   rubocop-rails-omakase
+  shoulda-matchers (~> 6.0)
+  simplecov
   tzinfo-data
+  webmock
 
 BUNDLED WITH
    2.6.9
