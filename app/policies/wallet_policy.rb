@@ -25,6 +25,22 @@ class WalletPolicy
     end
   end
 
+  # Seeing the wallet, its history and its movements: the same people who
+  # may deposit into it.
+  def view?(wallet)
+    deposit?(wallet)
+  end
+
+  def view!(wallet)
+    raise ApiError::Forbidden, "You are not allowed to see this wallet" unless view?(wallet)
+  end
+
+  # A movement is visible to anyone who may see its source or target wallet.
+  def view_transaction!(movement)
+    visible = [ movement.source_wallet, movement.target_wallet ].compact.any? { |wallet| view?(wallet) }
+    raise ApiError::Forbidden, "You are not allowed to see this transaction" unless visible
+  end
+
   # A Debit out of this wallet, or a Transfer that takes money from it.
   def withdraw?(wallet)
     return true if user.admin?

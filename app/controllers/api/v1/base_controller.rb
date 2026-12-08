@@ -3,6 +3,9 @@ module Api
     # Parent of every /api/v1 controller. Every endpoint needs a bearer token
     # (`Authorization: Bearer <token>`) unless it skips `authenticate!`.
     class BaseController < ApplicationController
+      PER_PAGE = 20
+      MAX_PER_PAGE = 100
+
       before_action :authenticate!
 
       private
@@ -14,6 +17,33 @@ module Api
           raise ApiError::Unauthenticated unless current_session
 
           @current_user = current_session.user
+        end
+
+        def wallet_service
+          @wallet_service ||= WalletService.new(current_user)
+        end
+
+        def render_transaction(movement, status: :ok)
+          render json: TransactionOutput.new(movement, entries: movement.ledger_entries.to_a), status: status
+        end
+
+        # ?page= starts at 1; ?per_page= defaults to 20 and is capped at 100.
+        def page
+          [ params[:page].to_i, 1 ].max
+        end
+
+        def per_page
+          (params[:per_page].presence || PER_PAGE).to_i.clamp(1, MAX_PER_PAGE)
+        end
+
+        # Every money-moving endpoint goes through MoneyMovement, keyed by the
+        # client's Idempotency-Key header.
+        def move!(type, **wallets)
+          key = request.headers["Idempotency-Key"].presence
+          raise ApiError::BadRequest, "The Idempotency-Key header is required" unless key
+
+          MoneyMovement.call(type: type, amount: params.require(:amount), idempotency_key: key,
+            actor: current_user, description: params[:description], **wallets)
         end
     end
   end
