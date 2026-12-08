@@ -33,8 +33,16 @@ class Wallet < ApplicationRecord
   # validation would reject a second create before the database is asked);
   # `create_or_find_by!` covers two processes creating it at the same moment,
   # where the unique index makes one insert fail and that one finds the row.
+  #
+  # When the other process commits between our lookup and our insert, the
+  # model's uniqueness validation sees its row and fails before the database
+  # does, so that case is rescued here too.
   def self.external
     find_by(code: EXTERNAL_CODE) || create_or_find_by!(code: EXTERNAL_CODE)
+  rescue ActiveRecord::RecordInvalid => error
+    raise unless error.record.errors.of_kind?(:code, :taken)
+
+    find_by!(code: EXTERNAL_CODE)
   end
 
   # Always calculated from the ledger, never stored. Credits add money to an
