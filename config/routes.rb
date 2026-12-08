@@ -5,7 +5,7 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1 do
-      # Endpoints are added phase by phase (see the TSD).
+      resource :auth, only: %i[create show destroy], controller: "auth"
     end
   end
 

@@ -8,6 +8,21 @@ RSpec.describe User do
   describe "associations" do
     it { is_expected.to have_many(:team_memberships).dependent(:destroy) }
     it { is_expected.to have_many(:teams).through(:team_memberships) }
+    it { is_expected.to have_many(:sessions).dependent(:destroy) }
+  end
+
+  describe "password" do
+    it "is stored only as a digest and checked by #authenticate" do
+      user = create(:user, password: "correct horse")
+
+      expect(user.password_digest).to start_with("pbkdf2_sha256$")
+      expect(user.authenticate("correct horse")).to be(true)
+      expect(user.authenticate("wrong")).to be(false)
+    end
+
+    it "can't be used to sign in when none was set" do
+      expect(build(:user, password_digest: nil).authenticate("")).to be(false)
+    end
   end
 
   describe "validations" do

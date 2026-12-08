@@ -1,6 +1,6 @@
 # Demo data for development. Idempotent: safe to run any number of times.
-# There is no sign-up, so these are the users you sign in as (passwords are
-# added in Phase 4). Every User, Team and Stock gets its wallet automatically.
+# There is no sign-up, so these are the users you sign in as, all with the
+# password "password". Every User, Team and Stock gets its wallet automatically.
 
 # Database triggers that keep the ledger append-only (see the file for why
 # they aren't in a migration).
@@ -16,6 +16,8 @@ ActiveRecord::Base.transaction do
 
   alice = User.find_or_create_by!(email: "alice@example.com") { |user| user.name = "Alice Manager" }
   bob = User.find_or_create_by!(email: "bob@example.com") { |user| user.name = "Bob Member" }
+
+  [ admin, alice, bob ].each { |user| user.update!(password: "password") unless user.password_digest }
 
   engineering = Team.find_or_create_by!(name: "Engineering")
   engineering.team_memberships.find_or_create_by!(user: alice) { |membership| membership.role = :manager }
